@@ -8,6 +8,7 @@
 [![Regression: 50/50](https://img.shields.io/badge/regression-50%2F50-2ea44f.svg)](#评测数字意味着什么)
 [![Real cases: 6/6](https://img.shields.io/badge/real_cases-6%2F6-1f6feb.svg)](#真实发现运行时验证)
 [![Listed in Awesome Testing](https://awesome.re/mentioned-badge-flat.svg)](https://github.com/TheJambo/awesome-testing#static-analysis)
+[![Listed in Awesome AI Coding Tools](https://awesome.re/mentioned-badge-flat.svg)](https://github.com/ai-for-developers/awesome-ai-coding-tools#code-review-and-refactoring)
 
 [English](README.md) | 中文
 
