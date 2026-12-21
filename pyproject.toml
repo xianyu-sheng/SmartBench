@@ -1,6 +1,6 @@
 [project]
 name = "smartbench"
-version = "0.7.0"
+version = "0.7.1"
 description = "Language-agnostic, evidence-grounded code diagnosis with SemanticIR, deterministic GraphRAG, and multi-agent review"
 readme = "README.md"
 license = {text = "MIT"}

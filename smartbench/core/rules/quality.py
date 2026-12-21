@@ -2,6 +2,7 @@
 Code quality diagnostic rules (language-agnostic).
 """
 
+import ast
 import re
 from typing import Dict, List, Tuple
 
@@ -124,46 +125,43 @@ class UnusedImportRule(DiagnosticRule):
         return findings
 
     def _find_unused_imports(self, source: str, file_path: str) -> List[Finding]:
-        findings: List[Finding] = []
+        if not file_path.endswith(".py"):
+            return []
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError):
+            return []
 
-        # Simple heuristic for Python: look for imports and see if the name is used
-        if file_path.endswith(".py"):
-            import_pattern = r"^(?:\s*from\s+(\w+)\s+import\s+(\w+)|import\s+(\w+))"
-            imports = []
+        # File-level heuristic. Count reads of the local binding, including
+        # possible forward references and __all__ entries in string literals.
+        used: set[str] = set()
+        imports: list[tuple[int, str]] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                used.add(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                used.update(re.findall(r"\w+", node.value))
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                if isinstance(node, ast.ImportFrom) and node.module == "__future__" and not node.level:
+                    continue
+                for alias in node.names:
+                    if alias.name == "*" or alias.asname == alias.name:
+                        continue  # Wildcard or explicit re-export.
+                    name = alias.asname or alias.name.split(".")[0]
+                    imports.append((alias.lineno, name))
 
-            lines = source.split("\n")
-            for i, line in enumerate(lines):
-                match = re.match(import_pattern, line)
-                if match:
-                    name = match.group(2) or match.group(3)
-                    if name and not line.strip().startswith("#"):
-                        imports.append((name, i + 1))
-
-            # Check if imported names are used elsewhere
-            for name, line_no in imports:
-                if name and len(name) > 1:
-                    usage_pattern = rf"\b{re.escape(name)}\b"
-                    # Count occurrences - at least 2: the import and a usage
-                    count = len(re.findall(usage_pattern, source))
-                    if count <= 1:
-                        # Also check if it's used in a dotted access
-                        dotted_count = len(re.findall(rf"\b{re.escape(name)}\.", source))
-                        if dotted_count == 0:
-                            finding = Finding(
-                                rule_id=self.rule_id,
-                                rule_name=self.rule_name,
-                                severity=self.severity,
-                                location=Location(
-                                    file_path=file_path,
-                                    line_start=line_no,
-                                    line_end=line_no,
-                                ),
-                                message=f"Import '{name}' appears to be unused",
-                                confidence=0.6,
-                            )
-                            findings.append(finding)
-
-        return findings
+        return [
+            Finding(
+                rule_id=self.rule_id,
+                rule_name=self.rule_name,
+                severity=self.severity,
+                location=Location(file_path=file_path, line_start=line, line_end=line),
+                message=f"Import '{name}' appears to be unused",
+                confidence=self.default_confidence,
+            )
+            for line, name in sorted(imports)
+            if name not in used
+        ]
 
 
 class ExceptionTooBroadRule(DiagnosticRule):

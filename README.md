@@ -90,6 +90,14 @@ The 25-case, 50-snapshot before/after corpus (16 resource-lifecycle, 4 concurren
 
 Python 3.10+ and Git.
 
+Install or upgrade from [PyPI](https://pypi.org/project/smartbench/).
+
+```bash
+python -m pip install -U "smartbench[graph]"
+```
+
+For development, install from source.
+
 ```bash
 git clone https://github.com/xianyu-sheng/SmartBench.git
 cd SmartBench

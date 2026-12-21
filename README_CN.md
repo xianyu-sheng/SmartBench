@@ -90,6 +90,14 @@
 
 需要 Python 3.10+ 和 Git。
 
+从 [PyPI](https://pypi.org/project/smartbench/) 安装或升级。
+
+```bash
+python -m pip install -U "smartbench[graph]"
+```
+
+如需参与开发，可从源码安装。
+
 ```bash
 git clone https://github.com/xianyu-sheng/SmartBench.git
 cd SmartBench

@@ -361,6 +361,35 @@ class TestQualityRules:
         assert rule.rule_id == "unused_import"
         assert rule.severity == Severity.INFO
 
+    def test_unused_import_checks_bound_names_and_ignores_future(self):
+        source = """from __future__ import annotations
+import typing as t
+import decimal
+from pathlib import Path as P
+from collections import (
+    Counter as c,
+)
+def identity(value: t.Any) -> P:
+    return P(value)
+"""
+        findings = UnusedImportRule()._find_unused_imports(source, "sample.py")
+        assert [(f.location.line_start, f.message, f.confidence) for f in findings] == [
+            (3, "Import 'decimal' appears to be unused", 0.6),
+            (6, "Import 'c' appears to be unused", 0.6),
+        ]
+
+    def test_unused_import_preserves_exports_and_forward_references(self):
+        source = """from pathlib import Path as Path
+import typing as t
+import os.path
+from .helpers import helper
+__all__ = ["helper"]
+value: "t.Any" = os.path.curdir
+"""
+        rule = UnusedImportRule()
+        assert rule._find_unused_imports(source, "app.py") == []
+        assert rule._find_unused_imports("import os\n(", "broken.py") == []
+
     def test_broad_exception_metadata(self):
         rule = ExceptionTooBroadRule()
         assert rule.rule_id == "broad_exception"

@@ -5,6 +5,15 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-21
+
+- Install the CLI from PyPI with `python -m pip install -U "smartbench[graph]"`.
+- Python's `unused_import` check now resolves aliases, ignores future
+  directives and preserves line numbers for individual imports (#78).
+  Its confidence remains 0.60.
+- Publish the same wheel and source archive to PyPI and GitHub Releases
+  after CI passes on main. Each update advances the patch number by one.
+
 ## [0.7.0] - 2026-12-21
 
 ### GitHub release
