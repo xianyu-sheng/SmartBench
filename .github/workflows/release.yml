@@ -1,10 +1,12 @@
 name: Release
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Approved version, matching pyproject.toml (for example 0.7.2)"
+        required: true
+        type: string
 
 permissions: {}
 
@@ -14,50 +16,42 @@ concurrency:
 
 jobs:
   version:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      actions: read
+      contents: read
     outputs:
       sha: ${{ steps.patch.outputs.sha }}
       version: ${{ steps.patch.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
-      - name: Advance by one patch on the tested main revision
+      - name: Check explicit approval, patch number and CI for this commit
         id: patch
         env:
-          TESTED: ${{ github.event.workflow_run.head_sha }}
+          APPROVED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$(git rev-parse HEAD)" != "$TESTED" ]]; then
-            echo "Skipping superseded CI run."
-            exit 0
-          fi
+          [[ "$APPROVED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag=$(git tag --merged HEAD --list 'v[0-9]*' --sort=-version:refname | sed -n '1p')
-          if [[ "$(git rev-parse "$tag^{commit}")" == "$TESTED" ]]; then
-            echo "Already released."
-            exit 0
-          fi
           [[ "$tag" =~ ^v([0-9]+\.[0-9]+)\.([0-9]+)$ ]]
           next="${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1))"
           current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          if [[ "$current" == "${tag#v}" ]]; then
-            sed -i "s/^version = \".*\"$/version = \"$next\"/" pyproject.toml
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "chore: release v$next" -- pyproject.toml
-            git push origin HEAD:main
-          elif [[ "$current" != "$next" ]]; then
-            echo "::error::Expected $next after $tag, found $current"
+          if [[ "$current" != "$next" || "$APPROVED" != "$next" ]]; then
+            echo "::error::Both the requested and project versions must equal $next"
+            exit 1
+          fi
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].conclusion')
+          if [[ "$result" != success ]]; then
+            echo "::error::This commit needs a successful main CI run"
             exit 1
           fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version

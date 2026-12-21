@@ -1,0 +1,9 @@
+# Release policy
+
+- Keep ordinary commits and CI runs unreleased. Record changes under Unreleased.
+- Wait for explicit approval from the repository owner for each release before
+  bumping the version, creating a tag, publishing, or retrying publication.
+- For an approved release, advance only the patch number by one, update
+  pyproject.toml and CHANGELOG.md, and wait for the exact main commit to pass CI.
+- Run release.yml manually on main with the approved version. Verify that PyPI
+  and GitHub Releases contain the same wheel and source archive.

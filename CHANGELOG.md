@@ -5,6 +5,9 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+- Releases now require an explicit owner dispatch for the exact approved
+  patch version on a passing main commit. CI never increments the version.
+
 ## [0.7.1] - 2026-12-21
 
 - Install the CLI from PyPI with `python -m pip install -U "smartbench[graph]"`.
