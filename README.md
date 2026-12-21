@@ -29,7 +29,7 @@
 |---|---|---|---|
 | [qi4L/qscan](https://github.com/qi4L/qscan/issues/22) | `CheckSID` leaks a `*sql.DB` on every error path (missing `defer db.Close()`) | **OPEN** | goroutine delta +5 per failed check → 0 after fix |
 | [firefart/stunner](https://github.com/firefart/stunner/issues/89) | `testPassword` leaks the TURN connection on every path (brute force accumulates sockets) | **CLOSED** — fix confirmed on `dev`, discovery correct | silent mock server: server-side Read reaches EOF only after the fix |
-| [mosajjal/sniproxy](https://github.com/mosajjal/sniproxy/pull/203) | `refresh_interval: 0` panics the process: `time.NewTicker` in the ACL refresh goroutine | **PR OPEN** | reproduced panic at runtime → fix control → tests pass |
+| [mosajjal/sniproxy](https://github.com/mosajjal/sniproxy/pull/203) | `refresh_interval: 0` panics the process: `time.NewTicker` in the ACL refresh goroutine | **CLOSED** without merge (2026-09-03) | reproduced panic at runtime → fix control → tests pass |
 | [sparckles/Robyn](https://github.com/sparckles/Robyn/issues/1432) | SSE tests use `stream=True` without closing the response (test hygiene) | **OPEN** | confirmed valid, low severity |
 | [emersion/go-imap](https://github.com/emersion/go-imap/pull/773) | `handleAppend` returned a nil error variable, so a malformed APPEND literal produced no tagged response and the client waited forever | **MERGED** | end-to-end TCP test against a mock mailbox session: the client timed out before the fix and received `a2 BAD` after |
 | [hacdias/webdav](https://github.com/hacdias/webdav/pull/374) | `NewHandler` returned early for CORS, so the "unprotected config" warnings were unreachable; a CORS-enabled server could start without users or password silently | **MERGED** (2026-10-24) | zap observer test: zero warnings before, warning after; `go test ./lib/` + `go vet ./lib/` pass |
@@ -38,7 +38,7 @@ Every submission went through the same chain: static audit → runtime reproduct
 
 The same detection layer reproduces **6/6 known concurrency and resource-lifetime bugs** from Kubernetes, etcd, Prometheus and Requests on controlled before/after snapshots — including the unbounded-goroutine pattern behind [CVE-2026-73500](https://github.com/advisories/GHSA-6vch-q96h-7gc3) (etcd TLS listener DoS).
 
-[中文说明](README_CN.md) · [Live demo](https://xianyu-sheng.github.io/SmartBench/) · [Architecture](docs/ARCHITECTURE.md) · [Usage guide](docs/USAGE_GUIDE.md)
+[中文说明](README_CN.md) · [Watch demo](https://xianyu-sheng.github.io/SmartBench/) · [Download MP4](https://raw.githubusercontent.com/xianyu-sheng/SmartBench/main/docs/assets/smartbench-demo.mp4) · [Architecture](docs/ARCHITECTURE.md) · [Usage guide](docs/USAGE_GUIDE.md)
 
 [![SmartBench terminal demo](docs/assets/smartbench-demo-poster.png)](https://xianyu-sheng.github.io/SmartBench/)
 

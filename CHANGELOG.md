@@ -5,6 +5,17 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### GitHub release
+
+- Use `smartbench.analyze(path).report()` for versioned Python reports.
+  The wheel includes the JSON schema for `smartbench.report/v1`.
+- Go and JavaScript frontends report parse failures. Resource lifecycle
+  checks now account for ownership transferred to helper functions.
+- The regression corpus covers 25 before/after pairs and 14 additional
+  negative fixtures. These measure behavior on known examples only.
+
 ### Removed
 
 - 删除 `legacy/` 目录（v0.1–v0.5 Raft KV benchmark 时代的死代码，468K，
@@ -63,7 +74,7 @@ semantic versioning while it remains in beta.
 - Python Regex fallback treats f-strings consistently as non-code literals on
   Python 3.10-3.12, avoiding version-dependent phantom call edges.
 
-### Validation
+### Early development validation
 
 - The full graph-enabled test suite and Ruff checks pass locally.
 - The historical benchmark passes all 12 declared snapshots: six buggy and six
@@ -76,9 +87,7 @@ Dynamic dispatch, complete type checking, exception/async semantics, goroutine
 happens-before, channel aliases, and broad multi-language semantic lowering
 remain future work.
 
-## [0.7.0] - 2026-07-23
-
-### Added
+### Initial 0.7.0 development snapshot (2026-07-23)
 
 - **Unified multi-language diagnostic framework** (`smartbench unified`):
   - 10 built-in diagnostic rules: `null_dereference`, `resource_leak`,
