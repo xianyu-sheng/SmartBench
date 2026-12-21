@@ -41,6 +41,7 @@ from typing import Dict, List, Optional, Set
 from smartbench.analysis import SemanticLinker, StateRuleConfigError, load_state_rule_file
 from smartbench.analysis.adjudication import adjudication_counts, apply_adjudications
 from smartbench.core.adapters.base import AdapterRegistry
+from smartbench.core.incremental import affected_files, changed_files
 from smartbench.core.rules.base import DiagnosticRule, Finding, RuleRegistry
 from smartbench.core.rules.state_machine import DeclarativeStateRule
 from smartbench.detector import ProjectFingerprint, ProjectScanner
@@ -55,6 +56,7 @@ from smartbench.ir import (
     SemanticIR,
     SourceRole,
 )
+from smartbench.ir.cache import lowering_cache
 
 
 @dataclass
@@ -74,6 +76,8 @@ class UnifiedDiagnosticConfig:
     evidence_nodes: int = 8
     state_rule_paths: Optional[List[Path]] = None
     adjudicate: bool = True
+    base_ref: Optional[str] = None
+    ir_cache: bool = False
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.min_confidence <= 1.0:
@@ -174,6 +178,10 @@ class UnifiedDiagnosticEngine:
         if config is None:
             config = UnifiedDiagnosticConfig()
 
+        changed = None
+        if config.base_ref is not None:
+            changed = changed_files(project_path, config.base_ref)
+
         try:
             # Step 1: Fingerprint the project
             result.fingerprint = self._fingerprint(project_path)
@@ -181,21 +189,35 @@ class UnifiedDiagnosticEngine:
             # Step 2: Build IR for each detected language
             irs: List[SemanticIR] = []
             detected_langs = self._get_detected_languages(result.fingerprint, config)
+            if changed is not None and not config.languages:
+                # Fingerprinting ignores minority languages. Even a single
+                # changed file must select its frontend, including JS/TS peers.
+                for name in sorted(changed):
+                    adapter = self.adapters.get_adapter_for_file(Path(name))
+                    if adapter and adapter.language not in detected_langs:
+                        detected_langs.append(adapter.language)
+                if {"javascript", "typescript"}.intersection(detected_langs):
+                    for lang in ("javascript", "typescript"):
+                        if lang not in detected_langs:
+                            detected_langs.append(lang)
             files_by_language = self._plan_frontend_files(
-                project_path, detected_langs, config
+                project_path, detected_langs, config, changed
             )
 
-            for lang in detected_langs:
-                adapter = self.adapters.get_adapter_for_language(lang)
-                if adapter:
-                    try:
-                        ir = adapter.parse_semantic_project(
-                            project_path,
-                            file_paths=files_by_language.get(lang, []),
-                        )
-                        irs.append(ir)
-                    except Exception as e:
-                        result.errors.append(f"Failed to parse {lang}: {e}")
+            with lowering_cache(project_path, config.ir_cache):
+                for lang in detected_langs:
+                    if changed is not None and not files_by_language.get(lang):
+                        continue
+                    adapter = self.adapters.get_adapter_for_language(lang)
+                    if adapter:
+                        try:
+                            ir = adapter.parse_semantic_project(
+                                project_path,
+                                file_paths=files_by_language.get(lang, []),
+                            )
+                            irs.append(ir)
+                        except Exception as e:
+                            result.errors.append(f"Failed to parse {lang}: {e}")
 
             # Merge IRs if multiple languages
             result.ir = self._merge_irs(irs, project_path)
@@ -248,6 +270,8 @@ class UnifiedDiagnosticEngine:
                     result.stats[f"adjudication_{label}"] = count
 
         except Exception as e:
+            if changed is not None:
+                raise
             result.errors.append(f"Diagnostic failed: {e}")
 
         result.duration_ms = int((time.time() - start_time) * 1000)
@@ -350,6 +374,7 @@ class UnifiedDiagnosticEngine:
         project_path: Path,
         languages: List[str],
         config: UnifiedDiagnosticConfig,
+        changed: Optional[Set[str]] = None,
     ) -> Dict[str, List[Path]]:
         """Discover source files once, then partition them by frontend.
 
@@ -366,7 +391,7 @@ class UnifiedDiagnosticEngine:
             for language in languages
         }
         adapters = {language: adapter for language, adapter in adapters.items() if adapter}
-        if not adapters:
+        if not adapters or changed == set():
             return plan
 
         extensions = {
@@ -378,7 +403,7 @@ class UnifiedDiagnosticEngine:
         # shared discovery result.  Each partition is capped again below.
         per_language_limit = max(1, int(config.max_files))
         builder = CodeGraphBuilder(
-            max_files=per_language_limit * max(1, len(adapters)),
+            max_files=50_000 if changed is not None else per_language_limit * len(adapters),
             use_treesitter=False,
         )
         discovered = builder.discover_files_for_extensions(
@@ -386,13 +411,18 @@ class UnifiedDiagnosticEngine:
             extensions,
             file_filter=config.file_paths,
         )
+        if changed is not None:
+            discovered = affected_files(project_path.resolve(), discovered, changed)
         for language, adapter in adapters.items():
             accepted = set(extension.lower() for extension in adapter.file_extensions)
-            plan[language] = [
+            selected = [
                 path
                 for path in discovered
                 if path.suffix.lower() in accepted
-            ][:per_language_limit]
+            ]
+            if changed is not None and len(selected) > per_language_limit:
+                raise ValueError(f"Diff exceeds max_files for {language} ({per_language_limit})")
+            plan[language] = selected[:per_language_limit]
         return plan
 
     def _get_applicable_rules(

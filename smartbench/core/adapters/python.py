@@ -9,7 +9,7 @@ from typing import List, Optional
 
 from smartbench.core.adapters.base import LanguageAdapter
 from smartbench.detector.fingerprint import Language
-from smartbench.frontends.python import PythonSemanticLowerer
+from smartbench.frontends.python import PythonLoweringResult, PythonSemanticLowerer
 from smartbench.frontends.python_type_evidence import PYTHON_TYPE_EVIDENCE_PROVIDER
 from smartbench.graph.builder import CodeGraphBuilder
 from smartbench.graph.schema import CodeGraph
@@ -20,6 +20,7 @@ from smartbench.ir import (
     SemanticIR,
     validate_semantic_ir,
 )
+from smartbench.ir.cache import lower_project
 
 
 class PythonAdapter(LanguageAdapter):
@@ -117,7 +118,7 @@ class PythonAdapter(LanguageAdapter):
         return self._lower_semantics(ir)
 
     def _lower_semantics(self, ir: SemanticIR) -> SemanticIR:
-        lowered = PythonSemanticLowerer().lower(ir)
+        lowered = lower_project(ir, PythonSemanticLowerer().lower, PythonLoweringResult)
         ir.operations.extend(lowered.operations)
         ir.operation_edges.extend(lowered.edges)
         ir.facts.extend(lowered.facts)

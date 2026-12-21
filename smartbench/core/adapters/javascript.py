@@ -9,10 +9,11 @@ from typing import List, Optional
 
 from smartbench.core.adapters.base import LanguageAdapter
 from smartbench.detector.fingerprint import Language as DetectorLanguage
-from smartbench.frontends.javascript import JavaScriptSemanticLowerer
+from smartbench.frontends.javascript import JavaScriptLoweringResult, JavaScriptSemanticLowerer
 from smartbench.graph.builder import CodeGraphBuilder
 from smartbench.graph.schema import CodeGraph
 from smartbench.ir import Capability, CapabilitySet, SemanticIR, validate_semantic_ir
+from smartbench.ir.cache import lower_project
 
 
 class JavaScriptAdapter(LanguageAdapter):
@@ -54,7 +55,7 @@ class JavaScriptAdapter(LanguageAdapter):
 
     @staticmethod
     def _lower_semantics(ir: SemanticIR) -> SemanticIR:
-        lowered = JavaScriptSemanticLowerer().lower(ir)
+        lowered = lower_project(ir, JavaScriptSemanticLowerer().lower, JavaScriptLoweringResult)
         ir.operations.extend(lowered.operations)
         ir.operation_edges.extend(lowered.edges)
         ir.facts.extend(lowered.facts)

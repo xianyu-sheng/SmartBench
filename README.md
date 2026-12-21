@@ -116,9 +116,14 @@ smartbench unified run --project . --fail-on warning
 
 # byte-stable JSON for golden files / diffs
 smartbench unified run --project . --output report.json --deterministic-output
+
+# only changed files and their local dependents since a Git ref
+smartbench unified run --project . --base-ref origin/main --ir-cache
 ```
 
 `--fail-on` accepts `none` (default), `info`, `warning`, `error`. Exit codes: `0` clean at threshold, `1` findings at threshold, `2` bad arguments or internal error.
+
+`--base-ref` uses the Git merge base and includes reverse local import dependents. Deleted files and untracked files are included in the change set. `--changed-only` is shorthand for `--base-ref HEAD`. An invalid base fails instead of returning a clean report. `--ir-cache` stores successful per-file lowering under the user cache directory. Cache keys include the package version, semantic contract version, interpreter, parser dependency versions, source hash, frontend source, and parser mode. A cache hit must produce the same report as a cold run.
 
 **Python library (deterministic, no LLM):**
 

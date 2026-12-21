@@ -170,9 +170,13 @@ class DeterministicGraphRAG:
 
     def graph_version(self) -> str:
         """Stable content address for the graph snapshot used in retrieval."""
+        graph = self.ir.graph.to_dict()
+        # to_dict shares the graph's live metadata. Drop timing only in this snapshot.
+        graph["meta"] = {k: v for k, v in graph["meta"].items() if k != "build_time_ms"}
         payload = {
             "schema_version": self.ir.schema_version,
-            "graph": self.ir.graph.to_dict(),
+            "graph": graph,
+            "source_hashes": {name: unit.content_hash for name, unit in self.ir.source_units.items()},
             "operations": [operation.to_dict() for operation in self.ir.operations],
             "operation_edges": [edge.to_dict() for edge in self.ir.operation_edges],
             "facts": [fact.to_dict() for fact in self.ir.facts],

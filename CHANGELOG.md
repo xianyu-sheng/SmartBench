@@ -7,6 +7,9 @@ semantic versioning while it remains in beta.
 
 - Releases now require an explicit owner dispatch for the exact approved
   patch version on a passing main commit. CI never increments the version.
+- Add opt-in `--base-ref` / `--changed-only` analysis with reverse local
+  dependents and an opt-in per-file IR cache. Cache hits preserve cold-run
+  report output.
 
 ## [0.7.1] - 2026-12-21
 

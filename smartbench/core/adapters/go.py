@@ -9,7 +9,7 @@ from typing import List, Optional
 
 from smartbench.core.adapters.base import LanguageAdapter
 from smartbench.detector.fingerprint import Language
-from smartbench.frontends.go import GoSemanticLowerer
+from smartbench.frontends.go import GoLoweringResult, GoSemanticLowerer
 from smartbench.frontends.go_type_checker import (
     GO_TYPE_CHECKER_PROVIDER,
     GoTypeCheckerProvider,
@@ -26,6 +26,7 @@ from smartbench.ir import (
     SemanticIR,
     validate_semantic_ir,
 )
+from smartbench.ir.cache import lower_project
 
 
 class GoAdapter(LanguageAdapter):
@@ -122,7 +123,7 @@ class GoAdapter(LanguageAdapter):
         return self._lower_semantics(ir)
 
     def _lower_semantics(self, ir: SemanticIR) -> SemanticIR:
-        lowered = GoSemanticLowerer().lower(ir)
+        lowered = lower_project(ir, GoSemanticLowerer().lower, GoLoweringResult)
         ir.operations.extend(lowered.operations)
         ir.operation_edges.extend(lowered.edges)
         ir.facts.extend(lowered.facts)

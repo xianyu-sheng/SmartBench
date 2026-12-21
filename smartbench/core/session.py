@@ -130,6 +130,9 @@ class AnalysisSession:
             "deterministic_rules": True,
             "agent_review": "optional",
         }
+        if active_config.base_ref is not None:
+            result.pipeline["scope"] = "changed_and_dependents"
+            result.pipeline["base_ref"] = active_config.base_ref
         result.project_reader = ProjectReaderStage().to_dict()
         return cls(
             project_path=root,

@@ -231,6 +231,8 @@ def run_unified_diagnosis(
     deterministic_output: bool = False,
     record_trajectory: bool = False,
     trajectory_dir: Optional[str] = None,
+    base_ref: Optional[str] = None,
+    ir_cache: bool = False,
 ) -> Tuple[UnifiedDiagnosticResult, Optional[Path]]:
     """
     Run unified diagnosis.
@@ -265,6 +267,8 @@ def run_unified_diagnosis(
 
     # Build config
     config = UnifiedDiagnosticConfig(
+        base_ref=base_ref,
+        ir_cache=ir_cache,
         use_llm_rules=use_llm,
         use_static_rules=True,
         rule_ids=rules,
@@ -283,6 +287,12 @@ def run_unified_diagnosis(
         engine=engine,
     )
     result = session.result
+    if base_ref is not None:
+        count = len(result.ir.source_units) if result.ir else 0
+        console.print(
+            f"Partial analysis against {safe_terminal_text(base_ref)} "
+            f"({count} source files including dependents)"
+        )
 
     from smartbench.trajectory import trajectory_enabled
 

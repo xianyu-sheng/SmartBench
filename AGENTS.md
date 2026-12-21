@@ -7,3 +7,6 @@
   pyproject.toml and CHANGELOG.md, and wait for the exact main commit to pass CI.
 - Run release.yml manually on main with the approved version. Verify that PyPI
   and GitHub Releases contain the same wheel and source archive.
+- `--base-ref` and `--ir-cache` are opt-in features. Do not make them the
+  default until the published performance budget and dependency-closure
+  behavior have been reviewed.

@@ -1467,6 +1467,15 @@ def check():
 @unified_app.command("run")
 def unified_run(
     project: str = typer.Option(..., "--project", "-p", help="Project path"),
+    base_ref: Optional[str] = typer.Option(
+        None, "--base-ref", help="Analyze changes since the Git merge base plus dependents"
+    ),
+    changed_only: bool = typer.Option(
+        False, "--changed-only", help="Use --base-ref HEAD unless another ref is supplied"
+    ),
+    ir_cache: bool = typer.Option(
+        False, "--ir-cache", help="Reuse per-file semantic operations in the local user cache"
+    ),
     output: Optional[str] = typer.Option(
         None, "--output", "-o", help="Save JSON report to file"
     ),
@@ -1549,6 +1558,8 @@ def unified_run(
     try:
         result, _ = run_unified_diagnosis(
             console,
+            base_ref=base_ref if base_ref is not None else ("HEAD" if changed_only else None),
+            ir_cache=ir_cache,
             project=project,
             output=output,
             output_sarif=output_sarif,

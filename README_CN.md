@@ -116,9 +116,14 @@ smartbench unified run --project . --fail-on warning
 
 # 字节级稳定的 JSON，适合 golden file / diff
 smartbench unified run --project . --output report.json --deterministic-output
+
+# 只分析 Git 基准以来的变更文件和本地依赖方
+smartbench unified run --project . --base-ref origin/main --ir-cache
 ```
 
 `--fail-on` 取值 `none`（默认）/ `info` / `warning` / `error`。退出码：`0` 未达阈值、`1` 达到阈值、`2` 参数或内部错误。
+
+`--base-ref` 使用 Git merge-base，并递归包含本地导入依赖方。删除文件和未跟踪文件也会进入变更集合。`--changed-only` 等同于 `--base-ref HEAD`。基准无效时命令会失败，不会返回“没有问题”。`--ir-cache` 将成功的逐文件 lowering 保存在用户缓存目录。缓存键包含包版本、语义契约版本、解释器、解析器依赖版本、源码哈希、前端源码和解析器模式。缓存命中必须产生与冷启动相同的报告。
 
 **Python 库 API（确定性分析，不用 LLM）：**
 
