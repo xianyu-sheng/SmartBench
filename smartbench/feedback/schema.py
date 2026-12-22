@@ -37,6 +37,8 @@ class FeedbackEvent:
     source: str = ""
     trajectory_id: str = ""
     finding_signature: str = ""
+    evidence_summary: str = ""
+    run_id: str = ""
 
     def to_dict(self) -> dict[str, object]:
         payload: dict[str, object] = {
@@ -52,6 +54,8 @@ class FeedbackEvent:
             "source": self.source,
             "trajectory_id": self.trajectory_id,
             "finding_signature": self.finding_signature,
+            "evidence_summary": self.evidence_summary,
+            "run_id": self.run_id,
         }
         if self.confidence is not None:
             payload["confidence"] = self.confidence
@@ -86,6 +90,8 @@ class FeedbackEvent:
             source=str(raw.get("source", "")).strip(),
             trajectory_id=str(raw.get("trajectory_id", "")).strip(),
             finding_signature=str(raw.get("finding_signature", "")).strip(),
+            evidence_summary=str(raw.get("evidence_summary", "")).strip(),
+            run_id=str(raw.get("run_id", "")).strip(),
         )
 
 
@@ -101,6 +107,8 @@ def make_event(
     source: str = "",
     trajectory_id: str = "",
     finding_signature: str = "",
+    evidence_summary: str = "",
+    run_id: str = "",
     recorded_at: str | None = None,
 ) -> FeedbackEvent:
     """Build an event with a deterministic id (duplicates collapse)."""
@@ -119,6 +127,8 @@ def make_event(
             "source": source.strip(),
             "trajectory_id": trajectory_id.strip(),
             "finding_signature": finding_signature.strip(),
+            "evidence_summary": evidence_summary.strip(),
+            "run_id": run_id.strip(),
         },
         ensure_ascii=False,
         sort_keys=True,
@@ -137,6 +147,8 @@ def make_event(
         source=source.strip(),
         trajectory_id=trajectory_id.strip(),
         finding_signature=finding_signature.strip(),
+        evidence_summary=evidence_summary.strip(),
+        run_id=run_id.strip(),
     )
 
 

@@ -27,9 +27,20 @@ def _event(label, *, rule="r", language="python", confidence=None, reason=""):
 
 
 def test_make_event_and_validation():
-    event = _event("actionable")
+    event = make_event(
+        label="actionable",
+        run_id="run-123",
+        evidence_summary="resource acquired at src/main.py:8",
+    )
 
     assert validate_event(event.to_dict()) == []
+    assert event.to_dict()["run_id"] == "run-123"
+    assert event.to_dict()["evidence_summary"] == "resource acquired at src/main.py:8"
+    assert type(event).from_dict(event.to_dict()) == event
+    legacy = dict(event.to_dict())
+    legacy.pop("run_id")
+    legacy.pop("evidence_summary")
+    assert type(event).from_dict(legacy).run_id == ""
     with pytest.raises(ValueError):
         make_event(label="not-a-label")
     invalid = event.to_dict()
@@ -125,6 +136,10 @@ def test_cli_add_list_rank(tmp_path):
                 "python",
                 "--reason",
                 f"case {index}",
+                "--run-id",
+                "run-123",
+                "--evidence-summary",
+                "source-bound resource acquisition",
                 "--file",
                 str(store_path),
             ],
@@ -136,6 +151,11 @@ def test_cli_add_list_rank(tmp_path):
     )
     assert listed.exit_code == 0, listed.output
     assert len(json.loads(listed.output)["events"]) == 3
+    assert json.loads(listed.output)["events"][0]["run_id"] == "run-123"
+    assert (
+        json.loads(listed.output)["events"][0]["evidence_summary"]
+        == "source-bound resource acquisition"
+    )
 
     ranked = runner.invoke(
         app,

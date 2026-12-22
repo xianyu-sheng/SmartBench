@@ -12,7 +12,8 @@ One event per human decision:
   `theoretical`
 - `rule_id`, `language`, project-relative `file_path`, `line_start`
 - optional `confidence`, `reason`, `source`
-- optional `trajectory_id`, `finding_signature` (link to a stored run)
+- optional `trajectory_id`, `finding_signature`, `run_id`, and short,
+  redacted `evidence_summary`
 
 Identical events collapse on append (same label/rule/file/line/reason/source),
 so double-clicking does not distort the priors.
@@ -52,6 +53,7 @@ output (`suppressed: 0`). Learned policies (phase 3+) remain tracked in #45.
 smartbench feedback add \
   --label actionable --rule-id resource_leak --language python \
   --file-path src/main.py --line 10 --confidence 0.6 \
+  --run-id run-123 --evidence-summary "close evidence at src/main.py:12" \
   --reason "confirmed by the maintainer"
 
 smartbench feedback list [--rule-id ...] [--language ...] [--label ...] [--json]

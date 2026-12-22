@@ -9,6 +9,8 @@ semantic versioning while it remains in beta.
   Manual dry runs skip sending and opening pull requests.
 - Publish an incremental analysis reference budget and include measurements
   in the CI benchmark artifact.
+- Add backward-compatible `run_id` and redacted `evidence_summary` fields to
+  user-side feedback events.
 - Releases now require an explicit owner dispatch for the exact approved
   patch version on a passing main commit. CI never increments the version.
 - Add opt-in `--base-ref` / `--changed-only` analysis with reverse local

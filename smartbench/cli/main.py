@@ -896,6 +896,8 @@ def feedback_add(
     source: str = typer.Option("", "--source", help="URL or reference for the decision"),
     trajectory_id: str = typer.Option("", "--trajectory-id", help="Link to a recorded trajectory"),
     finding_signature: str = typer.Option("", "--finding-signature"),
+    evidence_summary: str = typer.Option("", "--evidence-summary", help="Short, redacted summary of evidence reviewed"),
+    run_id: str = typer.Option("", "--run-id", help="Analysis run identifier"),
     feedback_file: str = typer.Option("", "--file", help="Feedback JSONL file (default: ~/.smartbench/feedback/events.jsonl)"),
 ):
     """Append one human decision as a feedback event."""
@@ -913,6 +915,8 @@ def feedback_add(
             source=source,
             trajectory_id=trajectory_id,
             finding_signature=finding_signature,
+            evidence_summary=evidence_summary,
+            run_id=run_id,
         )
     except ValueError as exc:
         console.print(f"[red]{safe_terminal_text(str(exc))}[/red]")
