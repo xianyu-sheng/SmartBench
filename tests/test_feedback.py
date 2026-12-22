@@ -48,6 +48,20 @@ def test_make_event_and_validation():
     assert any("confidence" in error for error in validate_event(invalid))
 
 
+@pytest.mark.parametrize("old_id", ["885c8a3025009a32", "d13adf665c571686"])
+def test_legacy_event_is_still_deduplicated(tmp_path, old_id):
+    store = FeedbackStore(tmp_path / "events.jsonl")
+    event = _event("actionable")
+    legacy = event.to_dict()
+    legacy.pop("run_id")
+    legacy.pop("evidence_summary")
+    assert event.event_id == "885c8a3025009a32"
+    legacy["event_id"] = old_id
+    store.path.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
+    assert not store.append(event)
+    assert len(store.events()) == 1
+
+
 def test_store_deduplicates_and_filters(tmp_path):
     store = FeedbackStore(tmp_path / "events.jsonl")
     first = _event("actionable")

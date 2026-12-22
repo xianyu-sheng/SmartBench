@@ -5,6 +5,11 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+- Compare feedback ranking against confidence order offline with
+  `smartbench feedback evaluate`. Reject overlapping snapshots and report
+  per-run macro precision and NDCG at the requested cutoff.
+- Preserve deduplication for feedback recorded before optional run and
+  evidence fields were introduced.
 - Keep consent outreach usable with the Python standard library alone.
   Manual dry runs skip sending and opening pull requests.
 - Publish an incremental analysis reference budget and include measurements

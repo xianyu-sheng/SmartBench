@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from smartbench.feedback.schema import FeedbackEvent, validate_event
+from smartbench.feedback.schema import FeedbackEvent, compatible_ids, validate_event
 
 FEEDBACK_ENV_VAR = "SMARTBENCH_FEEDBACK_FILE"
 
@@ -52,7 +52,8 @@ class FeedbackStore:
         """Append one event; return False when it is invalid or a duplicate."""
         if validate_event(event.to_dict()):
             return False
-        if any(existing.event_id == event.event_id for existing in self.events()):
+        ids = compatible_ids(event)
+        if any(existing.event_id in ids for existing in self.events()):
             return False
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)

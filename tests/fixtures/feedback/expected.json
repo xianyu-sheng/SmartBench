@@ -1,0 +1,30 @@
+{
+  "baseline": {
+    "ndcg_at_k": 0.5,
+    "precision_at_k": 0.5
+  },
+  "baseline_version": "confidence-desc-stable/v1",
+  "delta": {
+    "ndcg_at_k": 0.5,
+    "precision_at_k": 0.5
+  },
+  "holdout": {
+    "actionable": 2,
+    "events": 4,
+    "runs": 2,
+    "sha256_lf": "5ef97d52b929f7062e0982b2830bd62037bd04549a6cde4401dcab93960fb2c0"
+  },
+  "k": 1,
+  "policy": {
+    "ndcg_at_k": 1.0,
+    "precision_at_k": 1.0
+  },
+  "policy_version": "smartbench.feedback.rank/v1",
+  "schema_version": "smartbench.feedback.evaluation/v1",
+  "train": {
+    "actionable": 1,
+    "events": 2,
+    "runs": 1,
+    "sha256_lf": "01dc28dc69bd1ac1ab520d1bef4c70d62fba956939a5ce2ebe962019e3053b03"
+  }
+}

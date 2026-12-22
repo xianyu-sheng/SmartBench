@@ -1025,6 +1025,23 @@ def feedback_policy(
         )
 
 
+@feedback_app.command("evaluate")
+def feedback_evaluate(
+    train: Path = typer.Option(..., "--train", exists=True, dir_okay=False, help="Frozen training JSONL"),
+    holdout: Path = typer.Option(..., "--holdout", exists=True, dir_okay=False, help="Disjoint adjudicated JSONL"),
+    k: int = typer.Option(3, "--k", min=1, help="Top findings per run"),
+):
+    """Compare feedback ranking to confidence order offline and print JSON."""
+    from smartbench.feedback.evaluation import evaluate
+
+    try:
+        report = evaluate(train, holdout, k)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Evaluation failed: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
 @feedback_app.command("rank")
 def feedback_rank(
     input_file: str = typer.Option(..., "--input", "-i", help="Unified or quick report JSON file"),

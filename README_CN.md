@@ -349,7 +349,7 @@ SmartBench 适合受控的仓库实验、架构研究和作品集展示。它已
 - [x] **公示可发现的 Bug 类别**（见上方表格），并把四个后审计方向登记为可认领 issue（[#45](https://github.com/xianyu-sheng/SmartBench/issues/45)–[#48](https://github.com/xianyu-sheng/SmartBench/issues/48)）。
 - [x] **度量** —— 负语料（[#11](https://github.com/xianyu-sheng/SmartBench/issues/11)）、诚实的 precision / recall / 弃权率 / 成本（[#10](https://github.com/xianyu-sheng/SmartBench/issues/10)、[#12](https://github.com/xianyu-sheng/SmartBench/issues/12)），以及下方的评测矩阵。
 - [x] **轨迹 schema** —— 每次 `quick`/`unified` 运行都可记录为 `smartbench.trajectory/v1`，含脱敏、本地存储、导出与确定性回放（[#46](https://github.com/xianyu-sheng/SmartBench/issues/46)）。这是数据资产的起点。
-- [x] **反馈事件** —— 人工确认/驳回记录为 `smartbench.feedback/v1`；离线排序 + 建议阈值（不训练、不抑制 finding）（[#45](https://github.com/xianyu-sheng/SmartBench/issues/45) 第一阶段）。
+- [x] **反馈事件** —— 用 `smartbench.feedback/v1` 记录人工判定，支持通过 precision@k 和 NDCG@k [离线比较排序效果](smartbench/feedback/README.md#offline-evaluation)。反馈不会隐藏任何发现。后续工作见 [#45](https://github.com/xianyu-sheng/SmartBench/issues/45)。
 - [x] **发布 Audit Trajectories v0** —— 5 个已披露真实案例 + 25 案例语料 + 14 个负样本，位于 [`trajectories/v0`](trajectories/v0/)，附 dataset card、CC-BY-4.0 许可证、脱敏与 takedown 政策。
 - [x] **容器沙箱** —— 面向动态验证的 rootless 容器后端（无网络、只读根、env 白名单、资源限额）（[#47](https://github.com/xianyu-sheng/SmartBench/issues/47)）；见 [docs/SANDBOX.md](docs/SANDBOX.md)。
 - [x] **分片审查** —— 确定性 shard 计划 + 有界并行子 Agent + 机械式主合并；通过 `--max-workers` 显式开启（默认 1 = 串行），带 partial/deadline 状态（[#48](https://github.com/xianyu-sheng/SmartBench/issues/48)）。

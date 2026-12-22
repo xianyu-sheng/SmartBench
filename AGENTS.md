@@ -1,3 +1,10 @@
+# Architecture review
+
+- Each round, compare the proposed change with docs/ARCHITECTURE.md. Identify
+  the component that owns the behavior and reuse the existing implementation.
+- Check the evidence gate, default behavior, and data boundaries. Report any
+  drift, what the tests show, and whether the next step should change.
+
 # Release policy
 
 - Keep ordinary commits and CI runs unreleased. Record changes under Unreleased.

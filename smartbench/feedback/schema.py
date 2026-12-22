@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -95,6 +95,32 @@ class FeedbackEvent:
         )
 
 
+def _identity(event: FeedbackEvent, *, include_empty_context: bool = False) -> str:
+    # Keep identity independent of optional fields added to the wire format.
+    fields = {
+        "label": event.label,
+        "rule_id": event.rule_id,
+        "language": event.language,
+        "file_path": event.file_path,
+        "line_start": event.line_start,
+        "reason": event.reason,
+        "source": event.source,
+        "trajectory_id": event.trajectory_id,
+        "finding_signature": event.finding_signature,
+    }
+    if include_empty_context or event.run_id or event.evidence_summary:
+        fields.update(run_id=event.run_id, evidence_summary=event.evidence_summary)
+    identity = json.dumps(fields, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+
+
+def compatible_ids(event: FeedbackEvent) -> set[str]:
+    """Match v1 writers both before and after optional context was added."""
+    if event.run_id or event.evidence_summary:
+        return {event.event_id}
+    return {event.event_id, _identity(event), _identity(event, include_empty_context=True)}
+
+
 def make_event(
     *,
     label: str,
@@ -116,26 +142,8 @@ def make_event(
         allowed = ", ".join(LABELS)
         raise ValueError(f"label must be one of: {allowed}")
     normalized_language = language.strip().lower()
-    identity = json.dumps(
-        {
-            "label": label,
-            "rule_id": rule_id.strip(),
-            "language": normalized_language,
-            "file_path": file_path.strip(),
-            "line_start": int(line_start),
-            "reason": reason.strip(),
-            "source": source.strip(),
-            "trajectory_id": trajectory_id.strip(),
-            "finding_signature": finding_signature.strip(),
-            "evidence_summary": evidence_summary.strip(),
-            "run_id": run_id.strip(),
-        },
-        ensure_ascii=False,
-        sort_keys=True,
-    )
-    event_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
-    return FeedbackEvent(
-        event_id=event_id,
+    event = FeedbackEvent(
+        event_id="",
         recorded_at=recorded_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         label=label,
         rule_id=rule_id.strip(),
@@ -150,6 +158,7 @@ def make_event(
         evidence_summary=evidence_summary.strip(),
         run_id=run_id.strip(),
     )
+    return replace(event, event_id=_identity(event))
 
 
 def validate_event(event: Mapping[str, Any]) -> list[str]:

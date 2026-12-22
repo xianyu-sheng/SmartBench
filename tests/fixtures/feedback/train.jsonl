@@ -1,0 +1,2 @@
+{"confidence": 0.8, "event_id": "1edbe3ce4f805ca7", "finding_signature": "synthetic-history-a", "label": "actionable", "language": "python", "recorded_at": "2026-01-01T00:00:00Z", "rule_id": "a", "run_id": "history", "schema_version": "smartbench.feedback/v1", "source": "synthetic"}
+{"confidence": 0.5, "event_id": "c13c1091a935df95", "finding_signature": "synthetic-history-b", "label": "intentional", "language": "python", "recorded_at": "2026-01-01T00:00:00Z", "rule_id": "b", "run_id": "history", "schema_version": "smartbench.feedback/v1", "source": "synthetic"}
