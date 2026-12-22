@@ -41,7 +41,7 @@ from smartbench.ir import (
 
 GO_TYPE_CHECKER_PROVIDER = "go.typechecker"
 PROBE_ENV_VAR = "SMARTBENCH_GO_TYPEPROBE"
-_DEFAULT_PROBE_RELATIVE = Path("tools/typeprobe/typeprobe")
+_DEFAULT_PROBE_RELATIVE = Path("tools/typeprobe") / ("typeprobe.exe" if os.name == "nt" else "typeprobe")
 _DEFAULT_TIMEOUT_SECONDS = 30.0
 _MAX_QUERIES_PER_BATCH = 2000
 _PROBE_CHUNK_SIZE = 500
@@ -55,26 +55,17 @@ class GoTypeCheckerResult:
     errors: list[str] = field(default_factory=list)
 
 
-def _find_probe_binary(project_root: str | Path | None = None) -> str | None:
-    """Locate the typeprobe binary.
-
-    Resolution order: ``SMARTBENCH_GO_TYPEPROBE`` env var, then
-    ``<project_root>/tools/typeprobe/typeprobe``, then the repository
-    checkout relative to this file (``../../tools/typeprobe/typeprobe``).
-    """
+def _find_probe_binary() -> str | None:
+    """Use an explicit helper or the SmartBench installation's own build."""
     configured = os.environ.get(PROBE_ENV_VAR, "").strip()
     if configured:
         candidate = Path(configured).expanduser()
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
-    candidates: list[Path] = []
-    if project_root is not None:
-        candidates.append(Path(project_root) / _DEFAULT_PROBE_RELATIVE)
     repo_root = Path(__file__).resolve().parents[2]
-    candidates.append(repo_root / _DEFAULT_PROBE_RELATIVE)
-    for candidate in candidates:
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return str(candidate)
+    candidate = repo_root / _DEFAULT_PROBE_RELATIVE
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate)
     return None
 
 
@@ -86,7 +77,7 @@ def _auto_build_probe() -> str | None:
     source_dir = repo_root / "tools/typeprobe"
     if not (source_dir / "main.go").is_file():
         return None
-    binary = source_dir / "typeprobe"
+    binary = repo_root / _DEFAULT_PROBE_RELATIVE
     try:
         result = subprocess.run(
             ["go", "build", "-buildvcs=false", "-o", str(binary), "."],
@@ -114,7 +105,7 @@ class GoTypeCheckerProvider:
     ) -> None:
         self._timeout = timeout
         self._project_root = project_root
-        self._probe_binary = probe_binary or _find_probe_binary(project_root)
+        self._probe_binary = probe_binary or _find_probe_binary()
 
     def provide(self, ir: SemanticIR) -> GoTypeCheckerResult:
         result = GoTypeCheckerResult()

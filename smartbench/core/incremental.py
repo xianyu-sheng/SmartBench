@@ -8,7 +8,7 @@ import re
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
-from smartbench.path_safety import read_text_bounded
+from smartbench.path_safety import read_text_bounded, resolve_project_file
 from smartbench.subprocess_utils import run_bounded
 
 _JS = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
@@ -59,6 +59,30 @@ def _python_imports(path: PurePosixPath, text: str):
                     yield "/".join(parts[:end])
 
 
+def go_metadata_changed(changed: set[str]) -> bool:
+    return any(
+        PurePosixPath(name).name in {"go.mod", "go.sum", "go.work", "go.work.sum"}
+        for name in changed
+    )
+
+
+def _go_module_roots(root: Path, packages: set[str]) -> dict[str, set[str]]:
+    """Resolve imports of a module's root package, which has no directory suffix."""
+    modules = defaultdict(set)
+    for directory in packages:
+        manifest = Path(directory) / "go.mod"
+        if not (root / manifest).is_file():
+            continue
+        path = resolve_project_file(root, manifest)
+        text = read_text_bounded(path) if path else None
+        if text is None:
+            raise ValueError(f"Cannot read dependency input {manifest}")
+        module = re.search(r'(?m)^[ \t]*module[ \t]+["\x60]?([^"\x60\s]+)', text)
+        if module:
+            modules[module.group(1)].add(directory)
+    return modules
+
+
 def affected_files(root: Path, files: list[Path], changed: set[str]) -> list[Path]:
     """Compute reverse import closure. Deleted files remain dependency targets."""
     if not changed:
@@ -87,6 +111,11 @@ def affected_files(root: Path, files: list[Path], changed: set[str]) -> list[Pat
 
     affected = set(changed)
     changed_extensions = {PurePosixPath(name).suffix for name in changed}
+    # A module/workspace edit can change resolution without a source diff.
+    if go_metadata_changed(changed):
+        affected.update(name for name in current if name.endswith(".go"))
+        changed_extensions.discard(".go")
+    module_roots = _go_module_roots(root, packages) if ".go" in changed_extensions else {}
     for name, file in current.items():
         path = PurePosixPath(name)
         if path.suffix in _JS:
@@ -119,6 +148,8 @@ def affected_files(root: Path, files: list[Path], changed: set[str]) -> list[Pat
             # Go compiles files in a directory as a package.
             for block in re.findall(r"(?ms)^\s*import\s+(\(.*?\)|[^\n]+)", text):
                 for specifier in re.findall(r'["`]([^"`]+)["`]', block):
+                    for directory in module_roots.get(specifier, ()):
+                        reverse["go", directory].add(name)
                     parts = specifier.split("/")
                     for i in range(len(parts)):
                         target = "/".join(parts[i:])

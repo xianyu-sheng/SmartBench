@@ -125,6 +125,8 @@ smartbench unified run --project . --base-ref origin/main --ir-cache
 
 `--base-ref` 使用 Git merge-base，并递归包含本地导入依赖方。删除文件和未跟踪文件也会进入变更集合。`--changed-only` 等同于 `--base-ref HEAD`。基准无效时命令会失败，不会返回“没有问题”。`--ir-cache` 将成功的逐文件 lowering 保存在用户缓存目录。缓存键包含包版本、语义契约版本、解释器、解析器依赖版本、源码哈希、前端源码和解析器模式。缓存命中必须产生与冷启动相同的报告。
 
+增量分析通过本地 `go.mod` 声明识别 Go 模块根包。修改 `go.mod`、`go.sum`、`go.work` 或 `go.work.sum` 时，会选取指定范围内发现的全部 Go 文件，并保留文件数量限制。依赖选择采用保守策略，尚未实现完整的 Go 模块解析。需要编译器类型信息时，请使用 SmartBench 自身构建的 typeprobe，或将 `SMARTBENCH_GO_TYPEPROBE` 指向可信的本地程序。
+
 **增量分析性能预算**
 
 安装后运行 `python scripts/benchmark_incremental.py --output incremental-report.json`。测试仓库有两次提交，最新提交含 100 个 Python 文件、991 个函数。改动 1 个文件会影响 2 个本地依赖方。脚本检查四种模式都能找到相同的两处未使用导入，并检查同一分析范围内的确定性报告是否逐字节一致。

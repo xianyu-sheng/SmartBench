@@ -64,8 +64,11 @@ def test_quick_without_provider_returns_the_shared_session_report(
 
 @pytest.mark.skipif(get_parser("go") is None, reason="tree-sitter Go unavailable")
 def test_project_reader_and_rules_share_session_ir(tmp_path):
+    # A local non-owning consumer lets the analyzer establish ownership.
+    # An unresolved external call must make it abstain.
     (tmp_path / "main.go").write_text(
         "package main\n\n"
+        "func consume(body interface{}) { _ = body }\n\n"
         "func safe() {\n"
         "    response, err := client.Do(request)\n"
         "    if err != nil { return }\n"

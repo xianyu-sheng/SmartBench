@@ -180,6 +180,62 @@ def test_local_import_closure(tmp_path, files, changed, expected):
     assert {path.relative_to(tmp_path).as_posix() for path in selected} == expected
 
 
+def test_go_manifest_diff_uses_shared_plan_and_cache(project, tmp_path, monkeypatch):
+    import smartbench
+    from smartbench.graph.tree_parser import get_parser
+
+    if get_parser("go") is None:
+        pytest.skip("requires graph extra")
+    monkeypatch.setenv("SMARTBENCH_CACHE_DIR", str(tmp_path / "cache"))
+    (project / "lib.go").write_text("package lib\nfunc A() {}\n", encoding="utf-8")
+    git(project, "add", "lib.go")
+    git(project, "commit", "-qm", "minority language")
+    (project / "go.mod").write_text("module example.org/lib\n", encoding="utf-8")
+    config = smartbench.UnifiedDiagnosticConfig(
+        base_ref="HEAD", ir_cache=True, use_static_rules=False
+    )
+    cold = smartbench.analyze(project, config).ir
+    warm = smartbench.analyze(project, config).ir
+    assert set(cold.source_units) == set(warm.source_units) == {"lib.go"}
+    assert cold.operations and cold.operations == warm.operations
+    config.languages = ["python"]
+    restricted = smartbench.analyze(project, config)
+    assert not restricted.result.errors
+    assert restricted.ir is None
+
+
+def test_go_module_root_imports_and_transitive_dependents(tmp_path):
+    from smartbench.core.incremental import affected_files
+
+    files = {
+        "go.mod": "module example.org/lib\n",
+        "lib.go": "package lib",
+        "helper.go": "package lib",
+        "api/api.go": 'package api\nimport "example.org/lib"\n',
+        "cmd/app.go": 'package main\nimport "example.org/lib/api"\n',
+        "unrelated/file.go": 'package other\nimport "example.org/other"\n',
+    }
+    inputs = []
+    for name, content in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        if path.suffix == ".go":
+            inputs.append(path)
+    selected = affected_files(tmp_path, inputs, {"lib.go"})
+    assert {path.name for path in selected} == {"lib.go", "helper.go", "api.go", "app.go"}
+
+
+@pytest.mark.parametrize("changed", ["go.mod", "go.sum", "go.work", "nested/go.mod"])
+def test_go_dependency_metadata_selects_go_only(tmp_path, changed):
+    from smartbench.core.incremental import affected_files
+
+    files = [tmp_path / name for name in ("lib.go", "app.go", "other.py")]
+    for path in files:
+        path.write_text("", encoding="utf-8")
+    assert set(affected_files(tmp_path, files, {changed})) == set(files[:2])
+
+
 def test_parser_mode_and_version_invalidate(project, tmp_path, monkeypatch):
     import smartbench
     from smartbench.graph import tree_parser

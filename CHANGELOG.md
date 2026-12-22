@@ -5,6 +5,14 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+- Support human `false_positive` decisions separately from intentional behavior.
+- Include Go module root dependents in incremental analysis. Recheck Go files
+  when module or workspace metadata changes.
+- Build and locate typeprobe with the native Windows extension. Automatic
+  lookup now uses the SmartBench installation. Set `SMARTBENCH_GO_TYPEPROBE`
+  for a custom helper.
+- Pin LF for the byte-verified Go reference fixtures and keep non-symlink
+  assertions running on Windows without symlink privileges.
 - Compare feedback ranking against confidence order offline with
   `smartbench feedback evaluate`. Reject overlapping snapshots and report
   per-run macro precision and NDCG at the requested cutoff.

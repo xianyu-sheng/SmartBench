@@ -125,6 +125,13 @@ smartbench unified run --project . --base-ref origin/main --ir-cache
 
 `--base-ref` uses the Git merge base and includes reverse local import dependents. Deleted files and untracked files are included in the change set. `--changed-only` is shorthand for `--base-ref HEAD`. An invalid base fails instead of returning a clean report. `--ir-cache` stores successful per-file lowering under the user cache directory. Cache keys include the package version, semantic contract version, interpreter, parser dependency versions, source hash, frontend source, and parser mode. A cache hit must produce the same report as a cold run.
 
+Go module roots are matched using local `go.mod` declarations. A change to
+`go.mod`, `go.sum`, `go.work` or `go.work.sum` selects all discovered Go files
+within the requested scope and budget. Import selection is conservative and
+does not implement the Go module resolver. For compiler type information,
+use the SmartBench checkout's own typeprobe build or set
+`SMARTBENCH_GO_TYPEPROBE` to a trusted local binary.
+
 **Incremental performance budget**
 
 Run `python scripts/benchmark_incremental.py --output incremental-report.json` after installation. The two-commit Python fixture has 100 files and 991 functions at HEAD. One changed file affects two local dependents. The benchmark checks that all four modes find the same two unused imports and that deterministic output is byte-identical within each scope.

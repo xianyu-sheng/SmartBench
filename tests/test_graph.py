@@ -1392,7 +1392,7 @@ def broken(:
             str(test_dir), Language.PYTHON
         )
 
-        assert reads == [test_dir / "app.py"]
+        assert reads == [test_dir.resolve() / "app.py"]
 
     def test_binary_file_skipped_gracefully(self, test_dir, builder):
         """Binary bytes that aren't valid UTF-8 should be handled."""

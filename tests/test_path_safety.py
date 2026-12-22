@@ -20,31 +20,38 @@ from smartbench.verifier.extractor import EvidenceExtractor
 from smartbench.verifier.location import LocationVerifier
 
 
-def _project_with_external_symlink(tmp_path: Path) -> tuple[Path, Path]:
+def _project(tmp_path: Path) -> tuple[Path, Path]:
     project = tmp_path / "project"
     project.mkdir()
     (project / "main.py").write_text("def local():\n    return 1\n")
     outside = tmp_path / "outside.py"
     outside.write_text("def secret():\n    return 'outside'\n")
-    (project / "leak.py").symlink_to(outside)
     return project, outside
 
 
-def test_path_helpers_reject_escape_absolute_and_external_symlink(tmp_path):
-    project, outside = _project_with_external_symlink(tmp_path)
+def test_path_helpers_reject_escape_and_absolute(tmp_path):
+    project, outside = _project(tmp_path)
 
     assert resolve_project_file(project, "main.py") == project / "main.py"
     assert resolve_project_file(project, "../outside.py") is None
     assert resolve_project_file(project, outside) is None
-    assert resolve_project_file(project, "leak.py") is None
     assert is_project_file(project, project / "main.py") is True
-    assert is_project_file(project, project / "leak.py") is False
     assert read_text_prefix(project / "main.py", 3) == "def"
+    _assert_unreadable(project, "../outside.py")
+
+
+def test_path_helpers_reject_external_symlink(tmp_path, make_symlink):
+    project, outside = _project(tmp_path)
+    make_symlink(project / "leak.py", outside)
+    assert resolve_project_file(project, "leak.py") is None
+    assert is_project_file(project, project / "leak.py") is False
     assert read_text_prefix(project / "leak.py", 3) is None
+    _assert_unreadable(project, "leak.py")
 
 
-def test_scanner_graph_and_chunker_skip_external_symlink(tmp_path):
-    project, _ = _project_with_external_symlink(tmp_path)
+def test_scanner_graph_and_chunker_skip_external_symlink(tmp_path, make_symlink):
+    project, outside = _project(tmp_path)
+    make_symlink(project / "leak.py", outside)
 
     fingerprint = ProjectScanner(str(project)).scan()
     graph = CodeGraphBuilder(use_treesitter=False).build(
@@ -57,8 +64,7 @@ def test_scanner_graph_and_chunker_skip_external_symlink(tmp_path):
     assert all(chunk.file_path != "leak.py" for chunk in chunks)
 
 
-def test_retrievers_and_verifiers_cannot_read_outside_project(tmp_path):
-    project, _ = _project_with_external_symlink(tmp_path)
+def _assert_unreadable(project, unsafe):
     graph = CodeGraph(meta={"project_path": str(project)})
 
     graph_retriever = GraphRetriever(graph, str(project))
@@ -66,20 +72,19 @@ def test_retrievers_and_verifiers_cannot_read_outside_project(tmp_path):
     location = LocationVerifier(str(project))
     extractor = EvidenceExtractor(str(project), graph)
 
-    for unsafe in ("../outside.py", "leak.py"):
-        assert "Could not read" in graph_retriever.retrieve_by_file(unsafe)
-        assert hybrid.verify_location(unsafe)["exists"] is False
-        assert extractor.extract_at(unsafe) is None
-        assert location.verify(unsafe).resolved_file is None
+    assert "Could not read" in graph_retriever.retrieve_by_file(unsafe)
+    assert hybrid.verify_location(unsafe)["exists"] is False
+    assert extractor.extract_at(unsafe) is None
+    assert location.verify(unsafe).resolved_file is None
 
 
-def test_python_syntax_probe_skips_external_symlink(tmp_path):
+def test_python_syntax_probe_skips_external_symlink(tmp_path, make_symlink):
     project = tmp_path / "project"
     project.mkdir()
     (project / "main.py").write_text("def local():\n    return 1\n")
     outside = tmp_path / "broken.py"
     outside.write_text("def broken(:\n    pass\n")
-    (project / "linked.py").symlink_to(outside)
+    make_symlink(project / "linked.py", outside)
 
     result = PythonDiagTool().diagnose(
         str(project), ProblemCategory.STARTUP_FAILURE

@@ -1,0 +1,2 @@
+# The blind reference manifests pin the exact upstream bytes.
+benchmarks/experiments/project_reader_blind/contexts/**/*.go text eol=lf

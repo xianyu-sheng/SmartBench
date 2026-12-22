@@ -19,7 +19,7 @@ def test_frontend_lowers_legacy_graph_to_semantic_ir(tmp_path: Path):
     assert "python" in semantic_ir.languages
     assert semantic_ir.supports(Capability.STRUCTURE, "python")
     assert "main.py" in semantic_ir.source_units
-    assert semantic_ir.read_source("main.py") == source_file.read_text(encoding="utf-8")
+    assert semantic_ir.read_source("main.py") == source_file.read_bytes().decode("utf-8")
 
 
 def test_capability_set_distinguishes_missing_and_partial():

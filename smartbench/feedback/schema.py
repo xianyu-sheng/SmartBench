@@ -1,7 +1,7 @@
 """Versioned human-feedback events (``smartbench.feedback/v1``).
 
 One event records a human decision about one finding: confirm it is actionable,
-or reject it as a trade-off / intentional / out-of-scope / theoretical. Events
+or reject it as a false positive, trade-off, intentional, out-of-scope or theoretical. Events
 are user-side data; they are used for offline ranking and advisory thresholds,
 never to suppress a finding.
 """
@@ -18,7 +18,9 @@ from smartbench.analysis.adjudication import Adjudication
 
 SCHEMA_VERSION = "smartbench.feedback/v1"
 
-LABELS = tuple(
+# A reviewer may dispute the premise itself. Keep this separate from
+# automatic adjudication, which applies only to grounded findings.
+LABELS = ("false_positive",) + tuple(
     item.value for item in Adjudication if item is not Adjudication.UNKNOWN
 )
 

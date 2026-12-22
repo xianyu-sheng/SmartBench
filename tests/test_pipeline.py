@@ -916,8 +916,9 @@ class TestRAGPipeline:
         assert report.hit_rates[1] == 0.0
         assert report.per_query[0]["retrieved_files"] == ["real.py"]
 
+    @pytest.mark.parametrize("with_link", [False, True])
     def test_eval_query_generation_prunes_dependencies_and_symlinks(
-        self, tmp_path, monkeypatch
+        self, tmp_path, monkeypatch, make_symlink, with_link
     ):
         from smartbench.rag.evaluator import create_eval_queries
 
@@ -932,7 +933,8 @@ class TestRAGPipeline:
         outside = tmp_path / "outside"
         outside.mkdir()
         (outside / "secret.py").write_text("SECRET = True\n")
-        (project / "linked").symlink_to(outside, target_is_directory=True)
+        if with_link:
+            make_symlink(project / "linked", outside)
 
         def fail_rglob(*args, **kwargs):
             raise AssertionError("query generation must use a pruned walk")

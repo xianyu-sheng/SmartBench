@@ -8,12 +8,17 @@ Feedback must **never suppress a finding**.
 One event per human decision:
 
 - `schema_version`, `event_id` (deterministic hash), `recorded_at`
-- `label`: `actionable`, `design_trade_off`, `intentional`, `out_of_scope`,
+- `label`: `actionable`, `false_positive`, `design_trade_off`, `intentional`, `out_of_scope`,
   `theoretical`
 - `rule_id`, `language`, project-relative `file_path`, `line_start`
 - optional `confidence`, `reason`, `source`
 - optional `trajectory_id`, `finding_signature`, `run_id`, and short,
   redacted `evidence_summary`
+
+Use `false_positive` when a reviewer verifies that the reported condition
+does not exist. Use `intentional` when the behavior exists by design.
+Leave unresolved items pending outside the feedback store. Older readers
+that do not recognize the new label skip it.
 
 Identical events collapse on append (same label/rule/file/line/reason/source),
 so double-clicking does not distort the priors.

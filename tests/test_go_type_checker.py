@@ -131,6 +131,29 @@ def test_provider_absent_binary_degrades_gracefully(tmp_path: Path):
     assert result.errors  # recorded, not silent
 
 
+def test_probe_lookup_uses_installation_or_explicit_override(tmp_path, monkeypatch):
+    from smartbench.frontends import go_type_checker as checker
+
+    monkeypatch.delenv(checker.PROBE_ENV_VAR, raising=False)
+    monkeypatch.setattr(checker, "__file__", str(tmp_path / "install/pkg/frontends/checker.py"))
+    root = tmp_path / "project"
+    helper = root / checker._DEFAULT_PROBE_RELATIVE
+    helper.parent.mkdir(parents=True)
+    helper.touch(mode=0o755)
+    assert GoTypeCheckerProvider(project_root=root)._probe_binary is None
+    monkeypatch.setenv(checker.PROBE_ENV_VAR, str(helper))
+    assert GoTypeCheckerProvider(project_root=root)._probe_binary == str(helper)
+
+
+def test_probe_build_and_lookup_agree_on_platform_filename():
+    import sys
+
+    from smartbench.frontends.go_type_checker import _DEFAULT_PROBE_RELATIVE
+
+    expected = "typeprobe.exe" if sys.platform == "win32" else "typeprobe"
+    assert _DEFAULT_PROBE_RELATIVE.name == expected
+
+
 def _typeprobe_available() -> bool:
     from smartbench.frontends.go_type_checker import _auto_build_probe, _find_probe_binary
 

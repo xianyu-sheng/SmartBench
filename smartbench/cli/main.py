@@ -886,7 +886,7 @@ def intent_add(
 
 @feedback_app.command("add")
 def feedback_add(
-    label: str = typer.Option(..., "--label", help="actionable / design_trade_off / intentional / out_of_scope / theoretical"),
+    label: str = typer.Option(..., "--label", help="actionable / false_positive / design_trade_off / intentional / out_of_scope / theoretical"),
     rule_id: str = typer.Option("", "--rule-id", help="Rule id the decision applies to"),
     language: str = typer.Option("", "--language", help="Language (python, go, ...)"),
     file_path: str = typer.Option("", "--file-path", help="Project-relative file path"),

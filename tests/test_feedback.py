@@ -26,6 +26,15 @@ def _event(label, *, rule="r", language="python", confidence=None, reason=""):
     )
 
 
+def test_human_false_positive_is_distinct_from_intentional(tmp_path):
+    store = FeedbackStore(tmp_path / "review.jsonl")
+    assert store.append(_event("false_positive", reason="the import is used"))
+    assert store.append(_event("intentional", reason="deliberate side effect"))
+    prior = build_priors(store.events())[("r", "python")]
+    assert prior.label_counts == {"false_positive": 1, "intentional": 1}
+    assert prior.actionable == 0
+
+
 def test_make_event_and_validation():
     event = make_event(
         label="actionable",

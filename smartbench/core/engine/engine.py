@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Set
 from smartbench.analysis import SemanticLinker, StateRuleConfigError, load_state_rule_file
 from smartbench.analysis.adjudication import adjudication_counts, apply_adjudications
 from smartbench.core.adapters.base import AdapterRegistry
-from smartbench.core.incremental import affected_files, changed_files
+from smartbench.core.incremental import affected_files, changed_files, go_metadata_changed
 from smartbench.core.rules.base import DiagnosticRule, Finding, RuleRegistry
 from smartbench.core.rules.state_machine import DeclarativeStateRule
 from smartbench.detector import ProjectFingerprint, ProjectScanner
@@ -196,6 +196,8 @@ class UnifiedDiagnosticEngine:
                     adapter = self.adapters.get_adapter_for_file(Path(name))
                     if adapter and adapter.language not in detected_langs:
                         detected_langs.append(adapter.language)
+                if go_metadata_changed(changed) and "go" not in detected_langs:
+                    detected_langs.append("go")
                 if {"javascript", "typescript"}.intersection(detected_langs):
                     for lang in ("javascript", "typescript"):
                         if lang not in detected_langs:
