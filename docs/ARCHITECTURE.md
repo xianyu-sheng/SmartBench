@@ -36,6 +36,19 @@ shallow wrapper after already running a language frontend.
 
 ## Boundaries
 
+### Incremental analysis
+
+With `--base-ref`, the engine narrows the shared scan to changed files and
+their local dependents before invoking language frontends. With `--ir-cache`,
+frontends can reuse file-local lowering. The current session still links the
+selected files and evaluates rules against the resulting IR. Both options
+are off by default.
+
+The incremental benchmark uses the unified entry point. Its fixtures declare
+expected paths independently of the engine's dependency resolver. Cache reuse
+must preserve deterministic reports within a scope. The mixed-language test
+also compares operations, edges, facts and type evidence across cache states.
+
 ### Language frontend
 
 `smartbench.core.adapters.LanguageAdapter` is the compatibility name for the

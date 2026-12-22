@@ -47,7 +47,11 @@ jobs:
       - name: Install graph dependencies
         run: python -m pip install -e ".[dev,graph]"
       - name: Test parser adapters and frontend conformance
-        run: pytest -q tests/test_tree_parser.py tests/test_frontend_conformance.py tests/test_incremental.py
+        run: >-
+          pytest -q tests/test_tree_parser.py tests/test_frontend_conformance.py
+          tests/test_incremental.py
+          tests/test_benchmark_incremental.py::test_independent_chains
+          tests/test_benchmark_incremental.py::test_mixed_fixture_checks_exact_scope_and_cache_reuse
         env:
           SMARTBENCH_REQUIRE_TREE_SITTER: "1"
 
@@ -112,6 +116,8 @@ jobs:
             --output project-reader-blind.json
       - name: Measure incremental analysis budget
         run: python scripts/benchmark_incremental.py --output incremental-report.json
+      - name: Compare mixed Go, JavaScript and TypeScript scopes
+        run: python scripts/benchmark_incremental.py --suite mixed --output incremental-mixed.json
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v7
         with:
@@ -123,6 +129,7 @@ jobs:
             project-reader-experiment.json
             project-reader-blind.json
             incremental-report.json
+            incremental-mixed.json
 
   package:
     name: Build and install package

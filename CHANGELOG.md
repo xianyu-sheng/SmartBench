@@ -5,6 +5,9 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+- Check incremental file selection and cache consistency on independent Go
+  and mixed JavaScript/TypeScript dependency chains. CI saves both the Python
+  and mixed-language measurements.
 - Support human `false_positive` decisions separately from intentional behavior.
 - Include Go module root dependents in incremental analysis. Recheck Go files
   when module or workspace metadata changes.

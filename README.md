@@ -145,6 +145,8 @@ Run `python scripts/benchmark_incremental.py --output incremental-report.json` a
 
 The reference targets are ≤2.0 s and ≤80 MiB per mode. Each row covers three fresh processes including startup, excluding one warm-up for cached runs. CI stores `incremental-report.json` in `historical-benchmark-report`. Compare timings on similar hardware. CI enforces output consistency and treats timings as informational.
 
+With the `graph` extra installed, run `python scripts/benchmark_incremental.py --suite mixed --output incremental-mixed.json`. The fixture changes three of 99 Go, JavaScript and TypeScript files. The benchmark checks the exact nine affected paths, including six dependents. TODO markers check scope and report consistency. Measuring defect recall requires separate evidence. CI stores both JSON files in the same artifact.
+
 **Python library (deterministic, no LLM):**
 
 ```python

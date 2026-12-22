@@ -140,6 +140,8 @@ smartbench unified run --project . --base-ref origin/main --ir-cache
 
 每种模式的参考目标为耗时中位数 ≤2.0 秒、峰值工作集 ≤80 MiB。每行测量 3 次独立进程，计入启动时间，缓存模式额外预热 1 次且不计入统计。CI 将 `incremental-report.json` 保存到 `historical-benchmark-report`，强制校验报告一致性。性能数据供相近硬件间比较，超出参考值不会阻断 CI。
 
+安装 `graph` 可选依赖后，运行 `python scripts/benchmark_incremental.py --suite mixed --output incremental-mixed.json`。混合仓库包含 99 个 Go、JavaScript 和 TypeScript 文件。改动其中 3 个后，脚本逐一核对这 3 个文件和 6 个依赖方的路径。TODO 标记用于验证分析范围和报告一致性，不能用来衡量真实缺陷的召回率。CI 将两份 JSON 保存在同一个构件中。
+
 **Python 库 API（确定性分析，不用 LLM）：**
 
 ```python
