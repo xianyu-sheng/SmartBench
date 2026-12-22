@@ -1,5 +1,6 @@
 """Repeatable local benchmark for changed-only and cached analysis (#13)."""
 
+import argparse
 import json
 import os
 import platform
@@ -89,6 +90,7 @@ def measure(work: Path):
     fixture(repo)
     env = dict(os.environ, SMARTBENCH_CACHE_DIR=str(work / "cache"), PYTHONUTF8="1")
     full_findings = None
+    measurements = []
     for scope, count in (("full", 100), ("diff", 3)):
         reference = None
         for mode in ("uncached", "cached"):
@@ -119,20 +121,50 @@ def measure(work: Path):
                 if mode != "cached" or iteration:
                     timings.append(elapsed)
                     memory.append(float(peak))
+            measurement = {
+                "scope": scope,
+                "mode": mode,
+                "seconds": round(statistics.median(timings), 6),
+                "peak_mib": round(max(memory), 3),
+                "iterations": len(timings),
+            }
+            measurements.append(measurement)
             print(
                 scope,
                 mode,
-                round(statistics.median(timings), 3),
+                measurement["seconds"],
                 "seconds",
-                round(max(memory), 1),
+                measurement["peak_mib"],
                 "MiB",
                 flush=True,
             )
+    return {
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "fixture": {
+            "files": 100,
+            "functions": sum(
+                path.read_text(encoding="utf-8").count("def ") for path in repo.glob("*.py")
+            ),
+            "changed_files": 1,
+            "dependent_files": 2,
+        },
+        "measurements": measurements,
+    }
 
 
 if __name__ == "__main__":
-    if "child" in sys.argv:
+    if sys.argv[1:2] == ["child"]:
         child()
     else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--output", type=Path, help="Write measurements to a JSON file")
+        output = parser.parse_args().output
         with tempfile.TemporaryDirectory() as temp:
-            measure(Path(temp))
+            report = measure(Path(temp))
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )

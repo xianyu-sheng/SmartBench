@@ -4,6 +4,7 @@ import json
 from importlib.resources import files
 from io import StringIO
 from pathlib import Path
+from typing import get_type_hints
 
 import jsonschema
 from rich.console import Console
@@ -11,6 +12,12 @@ from rich.console import Console
 import smartbench
 from smartbench.cli import phases
 from smartbench.cli.unified import run_unified_diagnosis
+
+
+def test_analyze_type_hints_resolve_before_call():
+    hints = get_type_hints(smartbench.analyze)
+    assert hints["return"] is smartbench.AnalysisSession
+    assert hints["config"] == smartbench.UnifiedDiagnosticConfig | None
 
 
 def test_public_api_example_runs_verbatim(tmp_path):

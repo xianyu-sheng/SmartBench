@@ -4,16 +4,18 @@ SmartBench — AI-powered universal code diagnosis tool.
 Analyzes any codebase with multi-agent debate engine + code graph + pluggable diagnostics.
 """
 
+from importlib import import_module
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
-from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING
 
-from smartbench.core import (
-    AnalysisSession,
-    UnifiedDiagnosticConfig,
-    UnifiedDiagnosticEngine,
-)
+if TYPE_CHECKING:
+    from smartbench._api import (
+        AnalysisSession,
+        UnifiedDiagnosticConfig,
+        UnifiedDiagnosticEngine,
+        analyze,
+    )
 
 try:
     # Single source of truth is pyproject.toml; read it from installed metadata
@@ -25,14 +27,17 @@ except PackageNotFoundError:  # source tree without an install
 __author__ = "xianyu-sheng"
 
 
-def analyze(
-    project_path: Path | str,
-    config: Optional[UnifiedDiagnosticConfig] = None,
-    *,
-    engine: Optional[UnifiedDiagnosticEngine] = None,
-) -> AnalysisSession:
-    """Analyze a repository with the shared deterministic session."""
-    return AnalysisSession.analyze(project_path, config, engine=engine)
+def __getattr__(name: str):
+    """Load the analysis engine only when a public API symbol is used."""
+    if name not in __all__:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module("smartbench._api"), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()).union(__all__))
 
 
 __all__ = [

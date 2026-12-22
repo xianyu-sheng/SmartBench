@@ -125,6 +125,19 @@ smartbench unified run --project . --base-ref origin/main --ir-cache
 
 `--base-ref` 使用 Git merge-base，并递归包含本地导入依赖方。删除文件和未跟踪文件也会进入变更集合。`--changed-only` 等同于 `--base-ref HEAD`。基准无效时命令会失败，不会返回“没有问题”。`--ir-cache` 将成功的逐文件 lowering 保存在用户缓存目录。缓存键包含包版本、语义契约版本、解释器、解析器依赖版本、源码哈希、前端源码和解析器模式。缓存命中必须产生与冷启动相同的报告。
 
+**增量分析性能预算**
+
+安装后运行 `python scripts/benchmark_incremental.py --output incremental-report.json`。测试仓库有两次提交，最新提交含 100 个 Python 文件、991 个函数。改动 1 个文件会影响 2 个本地依赖方。脚本检查四种模式都能找到相同的两处未使用导入，并检查同一分析范围内的确定性报告是否逐字节一致。
+
+| Windows 11，Python 3.14.3 | 耗时中位数 | 峰值工作集 |
+|---|---:|---:|
+| 全量，关闭缓存 | 1.427 秒 | 60.5 MiB |
+| 全量，热缓存 | 1.252 秒 | 63.5 MiB |
+| 变更文件及依赖方，关闭缓存 | 0.876 秒 | 49.1 MiB |
+| 变更文件及依赖方，热缓存 | 0.878 秒 | 48.8 MiB |
+
+每种模式的参考目标为耗时中位数 ≤2.0 秒、峰值工作集 ≤80 MiB。每行测量 3 次独立进程，计入启动时间，缓存模式额外预热 1 次且不计入统计。CI 将 `incremental-report.json` 保存到 `historical-benchmark-report`，强制校验报告一致性。性能数据供相近硬件间比较，超出参考值不会阻断 CI。
+
 **Python 库 API（确定性分析，不用 LLM）：**
 
 ```python
@@ -287,7 +300,7 @@ smartbench benchmark metrics \
 - 异常流、异步调度、动态分派、别名分析、goroutine happens-before、跨函数 channel alias 都不完整。
 - ProjectReader 生命周期分析器目前只证明规范化 defer 风格的清理。
 - Python 前端会将直接调用形式的 `with` 和 `async with` 降低为显式的 acquire、结果绑定和 context-exit 注册操作；间接 context-manager 表达式仍保持 unknown。
-- 大仓库的延迟与内存还没有公开预算。
+- 已公开的增量预算覆盖 100 文件的 Python 参考基准。其他语言、动态行为和更大仓库的成本可能不同，需要单独测量。
 - 本地向量/TF-IDF 缓存不能跨所有可选依赖变化复用；如果缓存是用 scikit-learn 建的、之后在没装它的环境打开，请删除仓库的 `.smartbench/` 缓存。
 - 通过 `quick` 发送的仓库内容对配置的远端模型提供商可见。
 - 干净报告意味着"没有受支持的发现"，不是"仓库没有 bug"。

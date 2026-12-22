@@ -37,7 +37,9 @@ jobs:
           SMARTBENCH_SMTP_FROM: ${{ secrets.SMTP_FROM }}
           SMARTBENCH_SMTP_TLS: "1"
           DISPATCH_SEND: ${{ inputs.send }}
-          AUTO_SEND: ${{ vars.CONSENT_AUTOSEND }}
+          # A repository variable may enable scheduled outreach, but it must
+          # never turn a manual dry run into an email send.
+          AUTO_SEND: ${{ github.event_name == 'schedule' && vars.CONSENT_AUTOSEND == 'true' }}
         run: |
           FLAG=""
           if [ "$DISPATCH_SEND" = "true" ] || [ "$AUTO_SEND" = "true" ]; then
@@ -45,7 +47,7 @@ jobs:
           fi
           python tools/consent_outreach.py $FLAG --limit 5
       - name: Open PR with outreach records
-        if: always()
+        if: always() && (inputs.send || (github.event_name == 'schedule' && vars.CONSENT_AUTOSEND == 'true'))
         uses: peter-evans/create-pull-request@v8
         with:
           branch: consent/outreach
