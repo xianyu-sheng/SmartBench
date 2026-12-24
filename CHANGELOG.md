@@ -5,6 +5,9 @@ semantic versioning while it remains in beta.
 
 ## [Unreleased]
 
+- Resource lifecycle analysis accepts branch-exclusive cleanup registrations
+  that jointly cover every path to a use, while still reporting a use whose
+  other branch only closes a different resource (#80).
 - Check incremental file selection and cache consistency on independent Go
   and mixed JavaScript/TypeScript dependency chains. CI saves both the Python
   and mixed-language measurements.

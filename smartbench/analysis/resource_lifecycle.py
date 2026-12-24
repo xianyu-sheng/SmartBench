@@ -873,19 +873,15 @@ class ResourceLifecycleAnalyzer:
                     )
                     continue
 
+                protection_ids = {protection.id for protection in (*cleanups, *transfer_calls)}
                 first_unprotected = next(
                     (
                         use
                         for use in uses
-                        if not any(
-                            cfg.reachable(acquire.id, protection.id)
-                            and cfg.reachable(protection.id, use.id)
-                            and cfg.dominates_between(
-                                acquire.id,
-                                protection.id,
-                                use.id,
-                            )
-                            for protection in (*cleanups, *transfer_calls)
+                        if cfg.reachable_avoiding(
+                            acquire.id,
+                            use.id,
+                            protection_ids,
                         )
                     ),
                     None,

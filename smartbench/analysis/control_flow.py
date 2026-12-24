@@ -118,6 +118,45 @@ class ControlFlowGraph:
         self._reachability_cache[key] = False
         return False
 
+    def reachable_avoiding(
+        self,
+        source_id: str,
+        target_id: str,
+        excluded: Iterable[str] = (),
+    ) -> bool:
+        """Return whether a non-empty path connects two operations without excluded nodes."""
+        blocked = set(excluded)
+        source = self.operations.get(source_id)
+        target = self.operations.get(target_id)
+        if (
+            source is None
+            or target is None
+            or source.scope_id != target.scope_id
+            or source_id == target_id
+            or source_id in blocked
+            or target_id in blocked
+        ):
+            return False
+        queue = deque(
+            arc.target_id
+            for arc in self._successors.get(source_id, ())
+            if arc.target_id not in blocked
+        )
+        visited: set[str] = set()
+        while queue:
+            current = queue.popleft()
+            if current == target_id:
+                return True
+            if current in visited:
+                continue
+            visited.add(current)
+            queue.extend(
+                arc.target_id
+                for arc in self._successors.get(current, ())
+                if arc.target_id not in blocked and arc.target_id not in visited
+            )
+        return False
+
     def dominates(self, dominator_id: str, operation_id: str) -> bool:
         """Return whether every entry-to-operation path contains ``dominator``."""
         operation = self.operations.get(operation_id)
