@@ -175,11 +175,16 @@ operation IDs, unresolved or ambiguous evidence, unsupported schema fields,
 and ungrounded cleanup methods are rejected before deterministic analysis.
 
 `ResourceLifecycleAnalyzer` consumes only the validated portable protocol and
-normalized operations. It checks whether cleanup registration dominates each
-reachable use after acquisition. Missing uses, unusable result bindings, absent
-symbols, and explicit ownership transfer to the caller produce abstentions
-rather than findings. The current proof policy covers normalized defer-style
-cleanup registration; other cleanup mechanisms remain unknown.
+normalized operations. It checks that cleanup registrations cut every path
+between acquisition and each reachable use: a single registration may dominate,
+or branch-exclusive registrations may jointly cover all paths. Only protection
+nodes proven to still reference the acquired binding are used in that cut; a
+reachable reassignment or shadowing assignment of the same name is excluded
+until an alias-preserving copy proves the reference. Missing uses, unusable
+result bindings, absent symbols, and explicit ownership transfer to the caller
+produce abstentions rather than findings. The current proof policy covers
+normalized defer-style cleanup registration; other cleanup mechanisms remain
+unknown.
 
 Validated resource protocols have three acquire match modes. `exact` requires
 the same normalized call symbol. `typed_method` may transfer across receiver

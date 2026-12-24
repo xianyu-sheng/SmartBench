@@ -86,6 +86,149 @@ def test_conditional_cleanup_does_not_hide_unprotected_path(tmp_path: Path):
     assert len(result.findings[0].cleanup_candidates) == 1
 
 
+def test_branch_exclusive_cleanups_jointly_protect_use(tmp_path: Path):
+    protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
+    source = """
+package sample
+import "os"
+
+func parse(f *os.File) error { return nil }
+
+func load(path string, debug bool) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    if debug {
+        defer f.Close()
+    } else {
+        defer f.Close()
+    }
+    return parse(f)
+}
+""".strip()
+
+    result = ResourceLifecycleAnalyzer().analyze(_parse(tmp_path, source), protocols)
+
+    assert result.findings == []
+    assert result.abstentions == 0
+
+
+def test_branch_exclusive_cleanup_of_other_resource_keeps_leak(tmp_path: Path):
+    protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
+    source = """
+package sample
+import "os"
+
+func parse(f *os.File) error { return nil }
+
+func load(path string, debug bool) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    if debug {
+        defer f.Close()
+    } else {
+        other, otherErr := os.Open(path)
+        if otherErr != nil { return otherErr }
+        defer other.Close()
+    }
+    return parse(f)
+}
+""".strip()
+
+    result = ResourceLifecycleAnalyzer().analyze(_parse(tmp_path, source), protocols)
+
+    assert len(result.findings) == 1
+    assert result.findings[0].resource_binding == "f"
+    assert result.findings[0].first_unprotected_use.value == "parse(f)"
+
+
+def test_branch_exclusive_same_name_shadowing_does_not_cut_uncovered_path(
+    tmp_path: Path,
+):
+    protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
+    source = """
+package sample
+import "os"
+
+func parse(f *os.File) error { return nil }
+
+func load(path string, debug bool, other *os.File) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    if debug {
+        defer f.Close()
+    } else {
+        f := other
+        defer f.Close()
+    }
+    return parse(f)
+}
+""".strip()
+
+    result = ResourceLifecycleAnalyzer().analyze(_parse(tmp_path, source), protocols)
+
+    assert len(result.findings) == 1
+    assert result.abstentions == 0
+    assert result.findings[0].resource_binding == "f"
+    assert result.findings[0].first_unprotected_use.value == "parse(f)"
+    assert [item.value for item in result.findings[0].cleanup_candidates] == [
+        "f.Close()"
+    ]
+    assert result.findings[0].cleanup_candidates[0].location.line_start == 10
+
+
+def test_reassigned_resource_binding_does_not_count_cleanup_as_protection(
+    tmp_path: Path,
+):
+    protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
+    source = """
+package sample
+import "os"
+
+func parse(f *os.File) error { return nil }
+
+func load(path string, debug bool, other *os.File) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    f = other
+    defer f.Close()
+    return parse(f)
+}
+""".strip()
+
+    result = ResourceLifecycleAnalyzer().analyze(_parse(tmp_path, source), protocols)
+
+    assert len(result.findings) == 1
+    assert result.abstentions == 0
+    assert result.findings[0].resource_binding == "f"
+    assert result.findings[0].first_unprotected_use.value == "parse(f)"
+    assert result.findings[0].cleanup_candidates == ()
+
+
+def test_branch_exclusive_missing_cleanup_branch_keeps_leak(tmp_path: Path):
+    protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
+    source = """
+package sample
+import "os"
+
+func parse(f *os.File) error { return nil }
+
+func load(path string, debug bool) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    if debug {
+        defer f.Close()
+    }
+    return parse(f)
+}
+""".strip()
+
+    result = ResourceLifecycleAnalyzer().analyze(_parse(tmp_path, source), protocols)
+
+    assert len(result.findings) == 1
+    assert result.abstentions == 0
+    assert result.findings[0].first_unprotected_use.value == "parse(f)"
+
+
 def test_returned_resource_transfers_ownership_instead_of_reporting(tmp_path: Path):
     protocols = ResourceProtocolMiner().learn(_parse(tmp_path, SAFE))
     source = """

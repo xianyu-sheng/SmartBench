@@ -600,6 +600,32 @@ class _OwnershipFunctionIndex:
         return True, ""
 
 
+def _assignment_targets(operation: SemanticOperation) -> tuple[str, ...]:
+    raw_bindings = operation.attributes.get("bindings", ())
+    targets: list[str] = []
+    if isinstance(raw_bindings, (list, tuple)):
+        for binding in raw_bindings:
+            if isinstance(binding, dict) and binding.get("target"):
+                targets.append(str(binding["target"]))
+    if not targets and operation.target:
+        targets = [
+            target.strip()
+            for target in operation.target.split(",")
+            if target.strip()
+        ]
+    return tuple(targets)
+
+
+def _assignment_rhs(operation: SemanticOperation) -> str:
+    value = operation.value
+    if ":=" in value:
+        return value.split(":=", 1)[1].strip()
+    match = re.search(r"(?<![=!<>])=(?!=)", value)
+    if match is not None:
+        return value[match.end() :].strip()
+    return value.strip()
+
+
 def _parameter_aliases(
     body: list[SemanticOperation],
     parameter: str,
@@ -615,21 +641,8 @@ def _parameter_aliases(
     for operation in sorted(body, key=_operation_order):
         if operation.kind != OperationKind.ASSIGN:
             continue
-        raw_bindings = operation.attributes.get("bindings", ())
-        targets = []
-        if isinstance(raw_bindings, (list, tuple)):
-            for binding in raw_bindings:
-                if isinstance(binding, dict) and binding.get("target"):
-                    targets.append(str(binding["target"]))
-        if not targets:
-            targets = [operation.target] if operation.target else []
-        value = operation.value
-        if ":=" in value:
-            rhs = value.split(":=", 1)[1].strip()
-        elif re.search(r"(?<![=!<>])=(?!=)", value):
-            rhs = re.split(r"(?<![=!<>])=(?!=)", value, maxsplit=1)[1].strip()
-        else:
-            rhs = value.strip()
+        targets = _assignment_targets(operation)
+        rhs = _assignment_rhs(operation)
         for target in targets:
             if rhs in aliases:
                 aliases.add(target)
@@ -655,6 +668,61 @@ def _active_aliases(
         elif (definition := definitions.get(alias)) is not None and definition <= operation_order:
             active.add(alias)
     return active
+
+
+def _aliases_before(
+    binding: str,
+    aliases: set[str],
+    definitions: dict[str, tuple[str, int, int, str]],
+    operation: SemanticOperation,
+) -> set[str]:
+    order = _operation_order(operation)
+    active = {binding} if binding in aliases else set()
+    for alias in aliases:
+        if alias == binding:
+            continue
+        definition = definitions.get(alias)
+        if definition is not None and definition < order:
+            active.add(alias)
+    return active
+
+
+def _protection_preserves_binding(
+    cfg: ControlFlowGraph,
+    acquire: SemanticOperation,
+    protection: SemanticOperation,
+    armed_binding: str,
+    resource_binding: str,
+    aliases: set[str],
+    alias_definitions: dict[str, tuple[str, int, int, str]],
+) -> bool:
+    """Return whether a protection node is proven to still reference the resource.
+
+    A protection candidate that names the resource binding is only usable when
+    no reachable reassignment or shadowing assignment to that name can appear
+    on a path from the acquisition to the protection node.  Assignments that
+    copy a known alias of the resource preserve the reference.
+    """
+    acquire_host = _host_id(acquire)
+    for operation in cfg.operations.values():
+        if (
+            operation.scope_id != acquire.scope_id
+            or operation.kind != OperationKind.ASSIGN
+            or operation.id in {acquire.id, acquire_host}
+            or armed_binding not in _assignment_targets(operation)
+            or not cfg.reachable(acquire.id, operation.id)
+            or not cfg.reachable(operation.id, protection.id)
+        ):
+            continue
+        if _assignment_rhs(operation) in _aliases_before(
+            resource_binding,
+            aliases,
+            alias_definitions,
+            operation,
+        ):
+            continue
+        return False
+    return True
 
 
 def _returns_alias(
@@ -748,7 +816,8 @@ class ResourceLifecycleAnalyzer:
                 aliases, alias_assignment_ids, alias_definitions = _parameter_aliases(
                     scope_body, binding
                 )
-                cleanup_operations: list[SemanticOperation] = []
+                cleanup_candidates: list[SemanticOperation] = []
+                cleanup_aliases: dict[str, str] = {}
                 for operation in ordered:
                     if (
                         operation.scope_id != acquire.scope_id
@@ -763,13 +832,32 @@ class ResourceLifecycleAnalyzer:
                         alias_definitions,
                         operation,
                     )
-                    if any(
-                        _receiver_member_path(operation, alias)
-                        == protocol.resource_member_path
-                        for alias in active_aliases
-                    ):
-                        cleanup_operations.append(operation)
-                cleanups = tuple(cleanup_operations)
+                    matched_alias = next(
+                        (
+                            alias
+                            for alias in sorted(active_aliases)
+                            if _receiver_member_path(operation, alias)
+                            == protocol.resource_member_path
+                        ),
+                        None,
+                    )
+                    if matched_alias is None:
+                        continue
+                    cleanup_candidates.append(operation)
+                    cleanup_aliases[operation.id] = matched_alias
+                cleanups = tuple(
+                    operation
+                    for operation in cleanup_candidates
+                    if _protection_preserves_binding(
+                        cfg,
+                        acquire,
+                        operation,
+                        cleanup_aliases[operation.id],
+                        binding,
+                        aliases,
+                        alias_definitions,
+                    )
+                )
                 ownership_transfers = tuple(
                     operation
                     for operation in ordered
@@ -817,6 +905,19 @@ class ResourceLifecycleAnalyzer:
                     argument = str(
                         operation.attributes["arguments"][argument_index]
                     ).strip()
+                    matched_alias = next(
+                        (
+                            alias
+                            for alias in sorted(active_aliases)
+                            if argument == alias
+                            or (
+                                protocol.resource_member_path
+                                and argument
+                                == f"{alias}.{protocol.resource_member_path}"
+                            )
+                        ),
+                        None,
+                    )
                     effective_path = (
                         ""
                         if protocol.resource_member_path
@@ -833,7 +934,16 @@ class ResourceLifecycleAnalyzer:
                         protocol.cleanup_methods,
                     )
                     if proof.disposition == _OwnershipDisposition.CLOSES:
-                        transfer_calls.append(operation)
+                        if matched_alias is not None and _protection_preserves_binding(
+                            cfg,
+                            acquire,
+                            operation,
+                            matched_alias,
+                            binding,
+                            aliases,
+                            alias_definitions,
+                        ):
+                            transfer_calls.append(operation)
                     elif proof.disposition == _OwnershipDisposition.UNKNOWN:
                         unknown_transfers[operation.id] = proof
                 transfer_ids = {operation.id for operation in transfer_calls}
@@ -845,7 +955,7 @@ class ResourceLifecycleAnalyzer:
                         or operation.id in transfer_ids
                         or operation.id in alias_assignment_ids
                         or _is_embedded_call(operation)
-                        or operation in cleanups
+                        or operation in cleanup_candidates
                         or not cfg.reachable(acquire.id, operation.id)
                     ):
                         continue
@@ -873,19 +983,15 @@ class ResourceLifecycleAnalyzer:
                     )
                     continue
 
+                protection_ids = {protection.id for protection in (*cleanups, *transfer_calls)}
                 first_unprotected = next(
                     (
                         use
                         for use in uses
-                        if not any(
-                            cfg.reachable(acquire.id, protection.id)
-                            and cfg.reachable(protection.id, use.id)
-                            and cfg.dominates_between(
-                                acquire.id,
-                                protection.id,
-                                use.id,
-                            )
-                            for protection in (*cleanups, *transfer_calls)
+                        if cfg.reachable_avoiding(
+                            acquire.id,
+                            use.id,
+                            protection_ids,
                         )
                     ),
                     None,
