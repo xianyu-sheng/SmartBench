@@ -124,7 +124,11 @@ class ControlFlowGraph:
         target_id: str,
         excluded: Iterable[str] = (),
     ) -> bool:
-        """Return whether a non-empty path connects two operations without excluded nodes."""
+        """Return whether a non-empty path connects two operations without excluded nodes.
+
+        Like :meth:`reachable`, a node is reachable from itself only through a
+        non-empty cycle.  Excluded nodes may be neither visited nor endpoints.
+        """
         blocked = set(excluded)
         source = self.operations.get(source_id)
         target = self.operations.get(target_id)
@@ -132,7 +136,6 @@ class ControlFlowGraph:
             source is None
             or target is None
             or source.scope_id != target.scope_id
-            or source_id == target_id
             or source_id in blocked
             or target_id in blocked
         ):

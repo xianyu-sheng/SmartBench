@@ -92,3 +92,24 @@ def test_reachable_avoiding_excludes_branch_cleanup_nodes():
     assert not graph.reachable_avoiding("b1", "a4", {"c2", "c3"})
     assert not graph.reachable_avoiding("b1", "missing")
     assert not graph.reachable_avoiding("a4", "a4")
+
+
+def test_reachable_avoiding_requires_non_empty_cycle_for_same_operation():
+    first = _operation("a1", OperationKind.UPDATE)
+    second = _operation("b2", OperationKind.UPDATE)
+    isolated = _operation("c3", OperationKind.UPDATE)
+    graph = ControlFlowGraph(
+        [first, second, isolated],
+        [
+            OperationEdge("a1", "b2", OperationEdgeKind.NEXT),
+            OperationEdge("b2", "a1", OperationEdgeKind.LOOP_BACK),
+        ],
+    )
+
+    assert graph.reachable("a1", "a1")
+    assert graph.reachable_avoiding("a1", "a1")
+    assert graph.reachable_avoiding("a1", "a1", {"c3"})
+    assert not graph.reachable_avoiding("a1", "a1", {"b2"})
+    assert not graph.reachable_avoiding("a1", "a1", {"a1"})
+    assert not graph.reachable("c3", "c3")
+    assert not graph.reachable_avoiding("c3", "c3")
